@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logistic Growth Lab</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121a2b;
+      --text: #e8eefc;
+      --muted: #9bb0d3;
+      --accent: #7aa2ff;
+      --border: #223357;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    header { display: grid; gap: 6px; margin: 8px 0 16px; }
+    header h1 { font-size: clamp(20px, 4vw, 32px); margin: 0; letter-spacing: 0.3px; }
+    header p { margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 960px) { .grid { grid-template-columns: 360px 1fr; } }
+    .card { background: linear-gradient(180deg, #131c30, #0f1728); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+    .card h2 { font-size: 16px; font-weight: 700; letter-spacing: .3px; margin: 0 0 8px; }
+    .pad { padding: 16px; }
+    .controls { display: grid; gap: 12px; }
+    .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+    .row label { font-size: 14px; color: var(--muted); }
+    .row .value { min-width: 68px; text-align: right; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; appearance: none; height: 6px; border-radius: 999px; background: #1a2a4a; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid white; box-shadow: 0 0 0 2px var(--accent); }
+    .toggle { display: flex; align-items: center; gap: 10px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    button { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: #0f1a33; color: var(--text); cursor: pointer; font-weight: 600; }
+    button:hover { filter: brightness(1.2); }
+    .canvas-wrap { padding: 8px 12px 16px; }
+    footer { color: var(--muted); font-size: 12px; margin-top: 8px; text-align: center; }
+    .note { font-size: 13px; color: var(--muted); }
+    .split { display: grid; gap: 12px; }
+    @media (min-width: 720px) { .split { grid-template-columns: 1fr 1fr; } }
+    .eq { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; background: #0b1530; border: 1px dashed var(--border); padding: 8px 10px; border-radius: 8px; color: #cfe0ff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Logistic Growth Lab</h1>
+      <p>Explore the discrete logistic update P[t+1] = P[t] + r · P[t] · (1 − P[t] ÷ D). Adjust parameters and compare how tiny changes in initial population can diverge before settling.</p>
+    </header>
+
+    <div class="grid">
+      <section class="card pad">
+        <h2>Parameters</h2>
+        <div class="controls">
+          <div class="row">
+            <label for="r">Growth rate r</label>
+            <div class="value" id="rVal"></div>
+            <input id="r" type="range" min="0" max="4" step="0.01" value="2.90">
+          </div>
+          <div class="row">
+            <label for="D">Carrying capacity D</label>
+            <div class="value" id="DVal"></div>
+            <input id="D" type="range" min="1" max="100" step="1" value="10">
+          </div>
+          <div class="row">
+            <label for="P0">Initial population P0</label>
+            <div class="value" id="P0Val"></div>
+            <input id="P0" type="range" min="0" max="100" step="0.01" value="2">
+          </div>
+          <div class="row">
+            <label for="T">Time steps</label>
+            <div class="value" id="TVal"></div>
+            <input id="T" type="range" min="5" max="300" step="1" value="50">
+          </div>
+          <hr style="border:0; border-top:1px solid var(--border); margin: 4px 0 0;">
+          <div class="toggle">
+            <input id="compare" type="checkbox" />
+            <label for="compare">Compare two initial populations</label>
+          </div>
+          <div id="compareBox" class="split" style="display:none;">
+            <div>
+              <div class="row">
+                <label for="P0a">Initial P0 A</label>
+                <div class="value" id="P0aVal"></div>
+                <input id="P0a" type="range" min="0" max="100" step="0.001" value="1">
+              </div>
+            </div>
+            <div>
+              <div class="row">
+                <label for="P0b">Initial P0 B</label>
+                <div class="value" id="P0bVal"></div>
+                <input id="P0b" type="range" min="0" max="100" step="0.001" value="1.01">
+              </div>
+            </div>
+          </div>
+
+          <div class="btns">
+            <button id="reset">Reset defaults</button>
+            <button id="exportCsv">Download CSV</button>
+          </div>
+
+          <p class="note">Tip: r near 3 and above can yield oscillations or chaos in the discrete map before convergence, depending on scaling. Try r between 2.6 and 3.2.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="pad">
+          <h2>Time series</h2>
+          <div class="eq">P[t+1] = P[t] + r · P[t] · (1 − P[t] ÷ D)</div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart" height="360"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      Built for mobile and desktop. Single file. No server needed.
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    // Helpers
+    const fmt = (x, d=2) => Number(x).toFixed(d);
+
+    function simulateLogistic(P0, r, D, T) {
+      const series = new Array(T);
+      let P = P0;
+      series[0] = P;
+      for (let t = 1; t < T; t++) {
+        P = P + r * P * (1 - P / D);
+        series[t] = P;
+      }
+      return series;
+    }
+
+    // UI elements
+    const els = {
+      r: document.getElementById('r'), rVal: document.getElementById('rVal'),
+      D: document.getElementById('D'), DVal: document.getElementById('DVal'),
+      P0: document.getElementById('P0'), P0Val: document.getElementById('P0Val'),
+      T: document.getElementById('T'), TVal: document.getElementById('TVal'),
+      compare: document.getElementById('compare'),
+      compareBox: document.getElementById('compareBox'),
+      P0a: document.getElementById('P0a'), P0aVal: document.getElementById('P0aVal'),
+      P0b: document.getElementById('P0b'), P0bVal: document.getElementById('P0bVal'),
+      reset: document.getElementById('reset'),
+      exportCsv: document.getElementById('exportCsv')
+    };
+
+    function syncLabels() {
+      els.rVal.textContent = fmt(els.r.value, 2);
+      els.DVal.textContent = fmt(els.D.value, 0);
+      els.P0Val.textContent = fmt(els.P0.value, 2);
+      els.TVal.textContent = fmt(els.T.value, 0);
+      els.P0aVal.textContent = fmt(els.P0a.value, 3);
+      els.P0bVal.textContent = fmt(els.P0b.value, 3);
+    }
+
+    // Chart setup
+    const ctx = document.getElementById('chart');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Population', data: [], borderWidth: 2, pointRadius: 0, tension: 0.2 },
+          { label: 'Population B', data: [], borderWidth: 2, pointRadius: 0, tension: 0.2, borderDash: [6,4], hidden: true }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { labels: { color: '#e8eefc' } },
+          tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.parsed.y)}` } }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#9bb0d3' }, title: { display: true, text: 'Time', color: '#9bb0d3' } },
+          y: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#9bb0d3' }, title: { display: true, text: 'Population', color: '#9bb0d3' } }
+        }
+      }
+    });
+
+    function updateChart() {
+      const r = parseFloat(els.r.value);
+      const D = parseFloat(els.D.value);
+      const T = parseInt(els.T.value, 10);
+      const P0 = parseFloat(els.P0.value);
+
+      // clamp P0 sliders to D max visually
+      els.P0.max = D; els.P0a.max = D; els.P0b.max = D;
+
+      const a = simulateLogistic(P0, r, D, T);
+      const labels = Array.from({length: T}, (_, i) => i);
+
+      chart.data.labels = labels;
+      chart.data.datasets[0].label = `Population A (P0=${fmt(P0)})`;
+      chart.data.datasets[0].data = a;
+
+      if (els.compare.checked) {
+        const P0a = parseFloat(els.P0a.value);
+        const P0b = parseFloat(els.P0b.value);
+        chart.data.datasets[0].label = `Population A (P0=${fmt(P0a)})`;
+        chart.data.datasets[0].data = simulateLogistic(P0a, r, D, T);
+        chart.data.datasets[1].label = `Population B (P0=${fmt(P0b)})`;
+        chart.data.datasets[1].data = simulateLogistic(P0b, r, D, T);
+        chart.data.datasets[1].hidden = false;
+      } else {
+        chart.data.datasets[1].hidden = true;
+      }
+
+      chart.update();
+      syncLabels();
+    }
+
+    // CSV export
+    function exportCSV() {
+      const r = parseFloat(els.r.value);
+      const D = parseFloat(els.D.value);
+      const T = parseInt(els.T.value, 10);
+      let rows = [['t','Population_A']];
+      let A;
+      if (els.compare.checked) {
+        const P0a = parseFloat(els.P0a.value);
+        const P0b = parseFloat(els.P0b.value);
+        A = simulateLogistic(P0a, r, D, T);
+        const B = simulateLogistic(P0b, r, D, T);
+        rows = [['t','Population_A','Population_B']];
+        for (let i=0;i<T;i++) rows.push([i, A[i], B[i]]);
+      } else {
+        const P0 = parseFloat(els.P0.value);
+        A = simulateLogistic(P0, r, D, T);
+        for (let i=0;i<T;i++) rows.push([i, A[i]]);
+      }
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'logistic_series.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Events
+    ['r','D','P0','T','P0a','P0b'].forEach(id => {
+      els[id].addEventListener('input', updateChart);
+      els[id].addEventListener('change', updateChart);
+    });
+
+    els.compare.addEventListener('change', () => {
+      els.compareBox.style.display = els.compare.checked ? 'grid' : 'none';
+      updateChart();
+    });
+
+    els.reset.addEventListener('click', () => {
+      els.r.value = 2.90; els.D.value = 10; els.P0.value = 2; els.T.value = 50;
+      els.compare.checked = false; els.compareBox.style.display = 'none';
+      els.P0a.value = 1; els.P0b.value = 1.01; updateChart();
+    });
+
+    els.exportCsv.addEventListener('click', exportCSV);
+
+    // Init
+    syncLabels();
+    updateChart();
+  </script>
+</body>
+</html>
